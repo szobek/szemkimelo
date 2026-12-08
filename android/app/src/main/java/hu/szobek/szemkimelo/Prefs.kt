@@ -36,6 +36,18 @@ class Prefs(context: Context) {
         get() = int("lunch_minute", 0)
         set(v) = sp.edit().putInt("lunch_minute", v).apply()
 
+    var workdayEndEnabled: Boolean
+        get() = bool("workday_end_enabled", true)
+        set(v) = sp.edit().putBoolean("workday_end_enabled", v).apply()
+
+    var workdayEndHour: Int
+        get() = int("workday_end_hour", 17)
+        set(v) = sp.edit().putInt("workday_end_hour", v).apply()
+
+    var workdayEndMinute: Int
+        get() = int("workday_end_minute", 0)
+        set(v) = sp.edit().putInt("workday_end_minute", v).apply()
+
     var waterEnabled: Boolean
         get() = bool("water_enabled", true)
         set(v) = sp.edit().putBoolean("water_enabled", v).apply()

@@ -13,6 +13,8 @@ object Scheduler {
     const val ACTION_WATER = "hu.szobek.szemkimelo.action.WATER"
     const val ACTION_LUNCH = "hu.szobek.szemkimelo.action.LUNCH"
     const val ACTION_LUNCH_SNOOZED = "hu.szobek.szemkimelo.action.LUNCH_SNOOZED"
+    const val ACTION_WORKDAY = "hu.szobek.szemkimelo.action.WORKDAY"
+    const val ACTION_WORKDAY_SNOOZED = "hu.szobek.szemkimelo.action.WORKDAY_SNOOZED"
 
     private fun pendingIntent(ctx: Context, action: String): PendingIntent {
         val intent = Intent(ctx, AlarmReceiver::class.java).setAction(action)
@@ -37,11 +39,14 @@ object Scheduler {
     }
 
     fun cancelAll(ctx: Context) {
-        listOf(ACTION_BREAK, ACTION_WATER, ACTION_LUNCH, ACTION_LUNCH_SNOOZED).forEach { cancel(ctx, it) }
+        listOf(
+            ACTION_BREAK, ACTION_WATER, ACTION_LUNCH, ACTION_LUNCH_SNOOZED,
+            ACTION_WORKDAY, ACTION_WORKDAY_SNOOZED,
+        ).forEach { cancel(ctx, it) }
     }
 
-    /** A következő ebédidő (ma, ha még nem múlt el, különben holnap). */
-    fun nextLunchMillis(hour: Int, minute: Int): Long {
+    /** A következő napi időpont (ma, ha még nem múlt el, különben holnap). */
+    fun nextDailyMillis(hour: Int, minute: Int): Long {
         val cal = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour)
             set(Calendar.MINUTE, minute)
@@ -51,4 +56,7 @@ object Scheduler {
         if (cal.timeInMillis <= System.currentTimeMillis()) cal.add(Calendar.DAY_OF_YEAR, 1)
         return cal.timeInMillis
     }
+
+    /** A következő ebédidő (ma, ha még nem múlt el, különben holnap). */
+    fun nextLunchMillis(hour: Int, minute: Int): Long = nextDailyMillis(hour, minute)
 }

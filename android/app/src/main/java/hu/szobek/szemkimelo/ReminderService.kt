@@ -21,7 +21,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 
 /**
- * A háttérben futó szolgáltatás: az ébresztők (szünet, ivás, ebéd) itt futnak le.
+ * A háttérben futó szolgáltatás: az ébresztők (szünet, ivás, ebéd, munkaidő vége) itt futnak le.
  * Állandó értesítéssel fut, hogy a rendszer ne állítsa le.
  */
 class ReminderService : Service() {
@@ -86,6 +86,21 @@ class ReminderService : Service() {
                 Scheduler.set(this, Scheduler.ACTION_LUNCH_SNOOZED, now + 10 * 60_000L)
             }
             ACTION_LUNCH_DONE -> Notifications.cancel(this, Notifications.ID_LUNCH)
+            Scheduler.ACTION_WORKDAY -> {
+                if (prefs.workdayEndEnabled) {
+                    Notifications.workdayEnd(this)
+                    Scheduler.set(
+                        this, Scheduler.ACTION_WORKDAY,
+                        Scheduler.nextDailyMillis(prefs.workdayEndHour, prefs.workdayEndMinute)
+                    )
+                }
+            }
+            Scheduler.ACTION_WORKDAY_SNOOZED -> Notifications.workdayEnd(this)
+            ACTION_WORKDAY_SNOOZE -> {
+                Notifications.cancel(this, Notifications.ID_WORKDAY)
+                Scheduler.set(this, Scheduler.ACTION_WORKDAY_SNOOZED, now + 10 * 60_000L)
+            }
+            ACTION_WORKDAY_DONE -> Notifications.cancel(this, Notifications.ID_WORKDAY)
         }
         return START_STICKY
     }
@@ -112,6 +127,15 @@ class ReminderService : Service() {
             Scheduler.cancel(this, Scheduler.ACTION_LUNCH)
         }
         Scheduler.cancel(this, Scheduler.ACTION_LUNCH_SNOOZED)
+        if (prefs.workdayEndEnabled) {
+            Scheduler.set(
+                this, Scheduler.ACTION_WORKDAY,
+                Scheduler.nextDailyMillis(prefs.workdayEndHour, prefs.workdayEndMinute)
+            )
+        } else {
+            Scheduler.cancel(this, Scheduler.ACTION_WORKDAY)
+        }
+        Scheduler.cancel(this, Scheduler.ACTION_WORKDAY_SNOOZED)
         updateForeground()
     }
 
@@ -239,8 +263,10 @@ class ReminderService : Service() {
         Scheduler.cancelAll(this)
         dismissBreak()
         handler.removeCallbacksAndMessages(null)
-        listOf(Notifications.ID_WATER, Notifications.ID_LUNCH, Notifications.ID_BREAK)
-            .forEach { Notifications.cancel(this, it) }
+        listOf(
+            Notifications.ID_WATER, Notifications.ID_LUNCH,
+            Notifications.ID_BREAK, Notifications.ID_WORKDAY,
+        ).forEach { Notifications.cancel(this, it) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -261,6 +287,8 @@ class ReminderService : Service() {
         const val ACTION_BREAK_FINISHED = "hu.szobek.szemkimelo.action.BREAK_FINISHED"
         const val ACTION_LUNCH_SNOOZE = "hu.szobek.szemkimelo.action.LUNCH_SNOOZE"
         const val ACTION_LUNCH_DONE = "hu.szobek.szemkimelo.action.LUNCH_DONE"
+        const val ACTION_WORKDAY_SNOOZE = "hu.szobek.szemkimelo.action.WORKDAY_SNOOZE"
+        const val ACTION_WORKDAY_DONE = "hu.szobek.szemkimelo.action.WORKDAY_DONE"
 
         fun send(context: Context, action: String) {
             ContextCompat.startForegroundService(

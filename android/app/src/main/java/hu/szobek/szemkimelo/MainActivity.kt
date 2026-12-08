@@ -164,6 +164,9 @@ private fun MainScreen() {
     var lunchOn by remember { mutableStateOf(prefs.lunchEnabled) }
     var lunchH by remember { mutableIntStateOf(prefs.lunchHour) }
     var lunchM by remember { mutableIntStateOf(prefs.lunchMinute) }
+    var workdayOn by remember { mutableStateOf(prefs.workdayEndEnabled) }
+    var workdayH by remember { mutableIntStateOf(prefs.workdayEndHour) }
+    var workdayM by remember { mutableIntStateOf(prefs.workdayEndMinute) }
     var waterOn by remember { mutableStateOf(prefs.waterEnabled) }
     var waterMin by remember { mutableIntStateOf(prefs.waterMinutes) }
     var sound by remember { mutableStateOf(prefs.sound) }
@@ -203,7 +206,7 @@ private fun MainScreen() {
      * gomb) csak a változások megállta után küldjük el, nem minden lépésnél.
      */
     var firstRun by remember { mutableStateOf(true) }
-    LaunchedEffect(workMin, waterMin, waterOn, lunchOn, lunchH, lunchM) {
+    LaunchedEffect(workMin, waterMin, waterOn, lunchOn, lunchH, lunchM, workdayOn, workdayH, workdayM) {
         if (firstRun) {
             firstRun = false
             return@LaunchedEffect
@@ -366,6 +369,24 @@ private fun MainScreen() {
                             prefs.lunchHour = h; prefs.lunchMinute = m
                         }, lunchH, lunchM, true).show()
                     }) { Text("%02d:%02d".format(lunchH, lunchM)) }
+                }
+            }
+        }
+
+        // --- Munkaidő vége
+        SectionCard("Munkaidő vége") {
+            SwitchRow("Munkaidő vége emlékeztető", workdayOn) {
+                workdayOn = it; prefs.workdayEndEnabled = it
+            }
+            if (workdayOn) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Időpont", Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(ctx, { _, h, m ->
+                            workdayH = h; workdayM = m
+                            prefs.workdayEndHour = h; prefs.workdayEndMinute = m
+                        }, workdayH, workdayM, true).show()
+                    }) { Text("%02d:%02d".format(workdayH, workdayM)) }
                 }
             }
         }

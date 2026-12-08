@@ -1,7 +1,7 @@
 # Szemkímélő – Android
 
-A [Szemkímélő](../README.md) Android változata: a **20-20-20 szabály** emlékeztetője, ebéd- és
-vízivás-emlékeztetővel. Natív Kotlin + Jetpack Compose app.
+A [Szemkímélő](../README.md) Android változata: a **20-20-20 szabály** emlékeztetője, ebéd-,
+munkaidő-vége- és vízivás-emlékeztetővel. Natív Kotlin + Jetpack Compose app.
 
 <table>
 <tr>
@@ -25,6 +25,8 @@ vízivás-emlékeztetővel. Natív Kotlin + Jetpack Compose app.
   Mindkettő külön kapcsolható az appban.
 - **Ivás emlékeztető** óránként (az időköz 15–240 perc között állítható), felugró értesítésként.
 - **Ebéd emlékeztető** beállítható időponttal, napi egyszer. Az értesítésről elhalasztható 10 percre.
+- **Munkaidő vége emlékeztető** beállítható időponttal (alapból 17:00), napi egyszer, elhalasztható
+  10 percre.
 - A `+` / `−` gombok nyomva tartva folyamatosan (egyre gyorsabban) változtatják az értéket.
 - A beállítások módosítása után az időzítés magától frissül, nem kell újraindítani az appot.
 - Újraindítás után az emlékeztetők maguktól folytatódnak.

@@ -23,6 +23,7 @@ object Notifications {
     const val ID_WATER = 2
     const val ID_LUNCH = 3
     const val ID_BREAK = 4
+    const val ID_WORKDAY = 5
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -34,14 +35,14 @@ object Notifications {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT, "Emlékeztetők (hang nélkül)", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Ivás és ebéd emlékeztetők hang nélkül"
+                description = "Ivás, ebéd és munkaidő-vége emlékeztetők hang nélkül"
                 setSound(null, null)
                 enableVibration(false)
             }
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_ALERT_SOUND, "Emlékeztetők (hanggal)", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Ivás és ebéd emlékeztetők értesítési hanggal"
+                description = "Ivás, ebéd és munkaidő-vége emlékeztetők értesítési hanggal"
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
                     AudioAttributes.Builder()
@@ -131,6 +132,14 @@ object Notifications {
         alertBuilder(ctx, "🍽️ Ebédidő!", "Állj fel, egyél valami jót, és pihentesd a szemed is.")
             .addAction(0, "Rendben", serviceAction(ctx, ReminderService.ACTION_LUNCH_DONE, 3))
             .addAction(0, "Később (10 perc)", serviceAction(ctx, ReminderService.ACTION_LUNCH_SNOOZE, 4))
+            .build()
+    )
+
+    fun workdayEnd(ctx: Context) = show(
+        ctx, ID_WORKDAY,
+        alertBuilder(ctx, "🕔 Munkaidő vége!", "Letelt a beállított munkaidő. Ideje lezárni a napot.")
+            .addAction(0, "Rendben", serviceAction(ctx, ReminderService.ACTION_WORKDAY_DONE, 6))
+            .addAction(0, "Később (10 perc)", serviceAction(ctx, ReminderService.ACTION_WORKDAY_SNOOZE, 7))
             .build()
     )
 

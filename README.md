@@ -6,8 +6,8 @@
 
 A hosszú képernyőzés elfárasztja a szemet: közelre fókuszálva ritkábban pislogunk, és az izmok folyamatosan
 feszülnek. Ez a rövid szünet segít pihentetni őket. A Szemkímélő ezt figyeli helyetted: ha letelt a
-20 perc, feltűnő, **de hang nélküli** (Windowson) figyelmeztetéssel szól, és számolja a 20 másodpercet.
-Mellé ebéd- és vízivás-emlékeztetőt is ad.
+beállított munka időtartam, feltűnő figyelmeztetéssel (hangjelzéssel is) szól, és számolja a szünetet.
+Mellé ebéd-, munkaidő-vége- és vízivás-emlékeztetőt is ad.
 
 ![A Windowsos szünet-képernyő](docs/images/windows-szunet.png)
 
@@ -15,8 +15,8 @@ Mellé ebéd- és vízivás-emlékeztetőt is ad.
 
 | Platform | Letöltés | Mit kell tudni |
 |---|---|---|
-| 🪟 **Windows** | [Szemkimelo.exe – v1.3.0](https://github.com/szobek/szemkimelo/releases/tag/v1.3.0) | Önállóan fut, Python nem kell hozzá |
-| 🤖 **Android** | [Szemkimelo-android.apk – v1.2.0](https://github.com/szobek/szemkimelo/releases/tag/android-v1.2.0) | Android 8.0 vagy újabb, oldaltöltéssel telepíthető |
+| 🪟 **Windows** | [Szemkimelo.exe – v1.4.0](https://github.com/szobek/szemkimelo/releases/tag/v1.4.0) | Önállóan fut, Python nem kell hozzá |
+| 🤖 **Android** | [Szemkimelo-android.apk – v1.3.0](https://github.com/szobek/szemkimelo/releases/tag/android-v1.3.0) | Android 8.0 vagy újabb, oldaltöltéssel telepíthető |
 
 Az app **nem használ internetet**, nem gyűjt és nem küld adatot. A Windowsos változat beállításai egyetlen
 helyi fájlban vannak, az Androidos az app saját tárolójában.
@@ -27,11 +27,13 @@ helyi fájlban vannak, az Androidos az app saját tárolójában.
 
 ### Funkciók
 
-- **Szünet-figyelmeztetés** a 20 perc leteltekor: sötétített képernyő (minden monitoron), nagy
-  visszaszámláló, folyamatjelző és pulzáló keret. Hangot nem ad, hogy ne zavarjon másokat sem.
+- **Szünet-figyelmeztetés** a beállított munka időtartam leteltekor: sötétített képernyő (minden monitoron),
+  nagy visszaszámláló, folyamatjelző, pulzáló keret, hangjelzés és tálcaértesítés (a hang kikapcsolható).
 - A szünet kihagyható (`Esc` vagy a `Kihagyom` gomb).
 - **Ebéd emlékeztető** beállítható időponttal. Naponta egyszer jelenik meg, a megadott időponttól számított
   30 percen belül, és elhalasztható 10 percre.
+- **Munkaidő vége emlékeztető** beállítható időponttal (alapból 17:00). Naponta egyszer, elhalasztható
+  10 percre: jelzi, hogy letelt a beállított munkaidő.
 - **Ivás emlékeztető** óránként (15–240 perc között állítható): kis ablak a jobb alsó sarokban, ami magától
   eltűnik.
 - **Okos időzítő:** ha 5 percnél tovább nem érintetted a gépet, az már pihenésnek számít, ezért az időzítő
@@ -115,7 +117,9 @@ A teendők a `%APPDATA%\Szemkimelo\tasks.json` fájlban vannak.
 | Munka időtartam | 20 perc | |
 | Szünet hossza | 20 másodperc | |
 | Teljes képernyős figyelmeztetés | be | Kikapcsolva csak a kártya jelenik meg, a sötétítés nélkül |
+| Hangjelzés | be | Szünet és emlékeztetők |
 | Ebéd emlékeztető | be, 12:00 | Az időpont szabadon állítható |
+| Munkaidő vége emlékeztető | be, 17:00 | Az időpont szabadon állítható |
 | Ivás emlékeztető | be, 60 percenként | 15–240 perc között |
 | Indítás a Windows-szal | ki | |
 
@@ -158,7 +162,7 @@ Natív Kotlin + Jetpack Compose app, ugyanazokkal az alapfunkciókkal. Részlete
 </table>
 
 - 20 percenként teljes képernyős visszaszámláló jelenik meg más appok felett, **zárolt képernyőn is**.
-- Hangjelzés és rezgés (külön kapcsolható), ivás és ebéd emlékeztető értesítésként.
+- Hangjelzés és rezgés (külön kapcsolható), ivás, ebéd és munkaidő-vége emlékeztető értesítésként.
 - **Munkaidő stopper** a `⏱ Munkaidő` fülön: indítás/szünet, részidő megjegyzéssel, leállítás és napi összesítő.
   A mérés akkor is fut, ha az app a háttérben van vagy a rendszer leállította. A hónap **CSV-ben
   exportálható** és megosztható (Drive, e-mail stb.), az exportált fájl pedig **visszaimportálható**
@@ -170,7 +174,7 @@ Natív Kotlin + Jetpack Compose app, ugyanazokkal az alapfunkciókkal. Részlete
 
 ### Telepítés
 
-1. Töltsd le az APK-t a [Releases](https://github.com/szobek/szemkimelo/releases/tag/android-v1.2.0) oldalról. Ha az 1.0.1-es vagy régebbi
+1. Töltsd le az APK-t a [Releases](https://github.com/szobek/szemkimelo/releases/tag/android-v1.3.0) oldalról. Ha az 1.0.1-es vagy régebbi
    verzió van fent, előbb töröld le (a v1.0.2-től az APK saját, állandó kulccsal van aláírva, ezért ez egyszer
    szükséges; a későbbi frissítések már a telepített fölé kerülnek).
 2. Nyisd meg, és engedélyezd az ismeretlen forrásból való telepítést.
