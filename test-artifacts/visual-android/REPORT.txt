@@ -1,0 +1,27 @@
+PASS	emulator_ready	
+PASS	app_launched	
+PASS	screenshot:01_fooldal	F:\projects\windows\202020\test-artifacts\visual-android\01_fooldal.png
+PASS	main_has_title	
+PASS	main_has_szunet	
+PASS	screenshot:02_fooldal_clean	F:\projects\windows\202020\test-artifacts\visual-android\02_fooldal_clean.png
+PASS	screenshot:03_scroll_settings	F:\projects\windows\202020\test-artifacts\visual-android\03_scroll_settings.png
+PASS	has_munkaido_vege	
+PASS	has_csendes	
+PASS	has_napi_cel	
+PASS	tap_inditas	már fut
+PASS	running_ui	
+PASS	tap_break_now	
+PASS	screenshot:05_szunet	F:\projects\windows\202020\test-artifacts\visual-android\05_szunet.png
+PASS	break_visible	overlay=False notif=True ui=False
+PASS	break_has_plus5	notification action vagy overlay gomb
+PASS	screenshot:06_after_snooze	F:\projects\windows\202020\test-artifacts\visual-android\06_after_snooze.png
+PASS	tap_plus5	BREAK_SNOOZE intent
+PASS	open_worklog_tab	
+PASS	screenshot:07_munkaido	F:\projects\windows\202020\test-artifacts\visual-android\07_munkaido.png
+PASS	worklog_content	
+PASS	worklog_week_btn	
+PASS	open_week	
+PASS	screenshot:08_heti	F:\projects\windows\202020\test-artifacts\visual-android\08_heti.png
+PASS	widget_provider_registered	
+
+TOTAL 25/25

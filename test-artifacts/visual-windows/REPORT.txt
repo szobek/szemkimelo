@@ -1,0 +1,35 @@
+PASS	main_window_open	
+PASS	main_has_title	👀  Szemkímélő, 20-20-20 szabály, Következő szünet:, 20:00, Szünet most, Szüneteltetés, Beállítások, Elrejtés a tálcára
+PASS	main_has_munkaido_btn	
+PASS	main_has_teendok_btn	
+PASS	screenshot:01_foablak	F:\projects\windows\202020\test-artifacts\visual-windows\01_foablak.png
+PASS	settings_open	
+PASS	settings_has_Hangjelzés	Hangjelzés
+PASS	settings_has_Ebéd emlékeztető	Ebéd emlékeztető
+PASS	settings_has_Munkaidő vége emlékeztető	Munkaidő vége emlékeztető
+PASS	settings_has_Csendes órák	Csendes órák
+PASS	settings_has_Napi munkaidő-cél	Napi munkaidő-cél
+PASS	settings_has_Ivás emlékeztető	Ivás emlékeztető
+PASS	screenshot:02_beallitasok	F:\projects\windows\202020\test-artifacts\visual-windows\02_beallitasok.png
+PASS	worklog_open	
+PASS	worklog_shows_total	['⏱  Munkaidő', 'Nincs futó mérés', '0:00:00', 'Indítás', 'Részidő mentése…', 'Leállítás…', '‹', '2026.12.08. kedd (ma)', '›', 'Ma', 'Hét', 'Összesen: 3 ó 00 p']
+PASS	worklog_shows_target	['Napi cél: 3 ó 00 p / 8 ó 00 p (37%)']
+PASS	worklog_has_week_btn	
+PASS	screenshot:03_munkaido	F:\projects\windows\202020\test-artifacts\visual-windows\03_munkaido.png
+PASS	tasks_open	
+PASS	screenshot:05_teendok	F:\projects\windows\202020\test-artifacts\visual-windows\05_teendok.png
+PASS	break_open	
+PASS	break_dynamic_minutes	['👀', 'Letelt a 20 perc!', 'Nézz egy ~6 méterre lévő dologra,\nés pislogj néhányat.', '120', 'Kihagyom (Esc)', '+5 perc']
+PASS	break_has_skip	
+PASS	break_has_snooze5	['Letelt a 20 perc!', 'Kihagyom (Esc)', '+5 perc']
+PASS	screenshot:06_szunet	F:\projects\windows\202020\test-artifacts\visual-windows\06_szunet.png
+PASS	snooze_closes_break	
+PASS	snooze_schedules_~5min	delay=300.0s
+PASS	quiet_active_now	
+PASS	quiet_blocks_break_condition	
+PASS	daily_target_seconds_ready	total=3600
+PASS	daily_target_reminder_shown	
+PASS	daily_target_text	Napi cél elérve!
+PASS	screenshot:07_napi_cel	F:\projects\windows\202020\test-artifacts\visual-windows\07_napi_cel.png
+
+TOTAL 33/33

@@ -7,3 +7,6 @@ _err.txt
 _smoke.py
 _dbg.py
 .venv/
+test-artifacts/*.apk
+test-artifacts/*.exe
+test-artifacts/visual-android/04_inspect.png
