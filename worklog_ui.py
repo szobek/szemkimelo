@@ -56,9 +56,11 @@ def ask_note(parent: tk.Misc, colors: dict, title: str, prompt: str, initial: st
 
 
 class WorkLogWindow:
-    def __init__(self, root: tk.Tk, log: WorkLog, colors: dict, on_close, tasks=None) -> None:
+    def __init__(self, root: tk.Tk, log: WorkLog, colors: dict, on_close, tasks=None,
+                 target_info=None) -> None:
         self.log = log
         self.tasks = tasks  # TaskList vagy None: az adott napon elvégzett teendők és az export/import
+        self.target_info = target_info or (lambda: (False, 8.0))
         self.colors = colors
         self.on_close = on_close
         self.day = date.today()
@@ -70,9 +72,9 @@ class WorkLogWindow:
         self.win = win
         win.title("Szemkímélő – Munkaidő")
         win.configure(bg=bg)
-        win.minsize(540, 560)
+        win.minsize(540, 600)
         sw, sh = win.winfo_screenwidth(), win.winfo_screenheight()
-        w, h = 560, 640
+        w, h = 560, 680
         win.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 2}")
         win.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -104,12 +106,20 @@ class WorkLogWindow:
         self.day_label.pack(side="left")
         btn(nav, "›", lambda: self.shift_day(1))
         btn(nav, "Ma", self.go_today)
+        btn(nav, "Hét", self.show_week)
 
         self.total_label = tk.Label(win, text="", font=("Segoe UI", 12), bg=bg, fg=accent)
-        self.total_label.pack(pady=(8, 6))
-
+        self.total_label.pack(pady=(8, 2))
+        self.target_label = tk.Label(win, text="", font=("Segoe UI", 10), bg=bg, fg=muted)
+        self.target_label.pack(pady=(0, 4))
         style = ttk.Style(win)
         style.theme_use("clam")
+        style.configure("Target.Horizontal.TProgressbar", troughcolor="#22345c",
+                        background=accent, bordercolor=bg, lightcolor=accent, darkcolor=accent)
+        self.target_bar = ttk.Progressbar(win, style="Target.Horizontal.TProgressbar", length=360,
+                                          maximum=100)
+        self._target_bar_shown = False
+
         style.configure("Work.Treeview", background=CARD, fieldbackground=CARD, foreground=fg,
                         rowheight=28, borderwidth=0, bordercolor=CARD, lightcolor=CARD,
                         darkcolor=CARD, font=("Segoe UI", 10))
@@ -265,6 +275,52 @@ class WorkLogWindow:
         self.day = date.today()
         self.update()
 
+    def show_week(self) -> None:
+        """Heti összesítő ablak: napi órák + elvégzett teendők."""
+        bg, fg, accent, muted = (self.colors["bg"], self.colors["fg"],
+                                 self.colors["accent"], self.colors["muted"])
+        win = tk.Toplevel(self.win)
+        win.title("Heti összesítő")
+        win.configure(bg=bg)
+        win.resizable(False, False)
+        win.transient(self.win)
+        start = WorkLog.week_start(self.day)
+        end = start + timedelta(days=6)
+        tk.Label(win, text=f"Hét: {start.strftime('%Y.%m.%d.')} – {end.strftime('%Y.%m.%d.')}",
+                 font=("Segoe UI", 13, "bold"), bg=bg, fg=fg).pack(padx=20, pady=(16, 8))
+        body = tk.Frame(win, bg=bg)
+        body.pack(padx=20, pady=4)
+        week_total = 0
+        for d, secs in self.log.week_day_totals(self.day):
+            running = 0
+            if d == date.today() and self.log.state != "idle":
+                running = int(self.log.elapsed())
+            day_secs = secs + running
+            week_total += day_secs
+            label = f"{d.strftime('%m.%d.')} {DAYS[d.weekday()]}"
+            if d == date.today():
+                label += " (ma)"
+            row = tk.Frame(body, bg=bg)
+            row.pack(fill="x", pady=2)
+            tk.Label(row, text=label, width=22, anchor="w", bg=bg, fg=fg,
+                     font=("Segoe UI", 10)).pack(side="left")
+            tk.Label(row, text=fmt_dur(day_secs) if day_secs else "—", width=12, anchor="e",
+                     bg=bg, fg=accent, font=("Segoe UI", 10)).pack(side="right")
+        tk.Label(win, text=f"Összesen: {fmt_dur(week_total)}", font=("Segoe UI", 12, "bold"),
+                 bg=bg, fg=accent).pack(pady=(10, 4))
+        done = self.tasks.done_in_week(self.day) if self.tasks is not None else []
+        if done:
+            tk.Label(win, text=f"Elvégzett teendők ({len(done)}):", font=("Segoe UI", 10, "bold"),
+                     bg=bg, fg=muted).pack(anchor="w", padx=20, pady=(8, 2))
+            shown = "\n".join(f"✓ {t['text']}" for t in done[:12])
+            if len(done) > 12:
+                shown += f"\n… és még {len(done) - 12}"
+            tk.Label(win, text=shown, justify="left", bg=bg, fg=fg,
+                     font=("Segoe UI", 10)).pack(anchor="w", padx=20)
+        tk.Button(win, text="Bezárás", command=win.destroy, font=("Segoe UI", 10), bg=BTN, fg=fg,
+                  activebackground=BTN_ACTIVE, activeforeground=fg, relief="flat",
+                  padx=16, pady=5).pack(pady=16)
+
     # ---------------------------------------------------------------- frissítés
     def _set(self, key: str, widget, **kwargs) -> None:
         """Csak akkor ír a widgetbe, ha az érték tényleg változott."""
@@ -292,10 +348,30 @@ class WorkLogWindow:
 
         total = log.day_total(self.day)
         running_part = int(elapsed) if (self.day == today and state != "idle") else 0
-        text = f"Összesen: {fmt_dur(total + running_part)}"
+        day_secs = total + running_part
+        text = f"Összesen: {fmt_dur(day_secs)}"
         if running_part:
             text += f"  (futó: {fmt_dur(running_part)})"
         self._set("total", self.total_label, text=text)
+
+        enabled, hours = self.target_info()
+        if enabled and hours > 0:
+            goal = int(hours * 3600)
+            pct = min(100, int(day_secs * 100 / goal)) if goal else 0
+            self._set("target", self.target_label,
+                      text=f"Napi cél: {fmt_dur(day_secs)} / {fmt_dur(goal)} ({pct}%)")
+            if not self._target_bar_shown:
+                self.target_bar.pack(pady=(0, 6))
+                self._target_bar_shown = True
+            if self._cache.get("target_pct") != pct:
+                self._cache["target_pct"] = pct
+                self.target_bar["value"] = pct
+        else:
+            self._set("target", self.target_label, text="")
+            if self._target_bar_shown:
+                self.target_bar.pack_forget()
+                self._target_bar_shown = False
+                self._cache.pop("target_pct", None)
 
         done = self.tasks.done_on(self.day) if self.tasks is not None else []
         if done:

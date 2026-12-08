@@ -49,6 +49,11 @@ DEFAULTS = {
     "water_enabled": True,
     "water_minutes": 60,
     "sound_enabled": True,
+    "daily_target_enabled": True,
+    "daily_target_hours": 8.0,
+    "quiet_enabled": False,
+    "quiet_start": "10:00",
+    "quiet_end": "11:00",
 }
 
 
@@ -61,6 +66,26 @@ def parse_hhmm(text: str, default: tuple[int, int] = (12, 0)) -> tuple[int, int]
     except ValueError:
         pass
     return default
+
+
+def minutes_of_day(h: int, m: int) -> int:
+    return h * 60 + m
+
+
+def in_quiet_hours(cfg: dict, now: datetime | None = None) -> bool:
+    """True, ha a csendes órák ablakában vagyunk (éjfélen átnyúló tartományt is kezel)."""
+    if not cfg.get("quiet_enabled"):
+        return False
+    now = datetime.now() if now is None else now
+    sh, sm = parse_hhmm(cfg.get("quiet_start", "10:00"), (10, 0))
+    eh, em = parse_hhmm(cfg.get("quiet_end", "11:00"), (11, 0))
+    start, end = minutes_of_day(sh, sm), minutes_of_day(eh, em)
+    cur = minutes_of_day(now.hour, now.minute)
+    if start == end:
+        return False
+    if start < end:
+        return start <= cur < end
+    return cur >= start or cur < end
 
 # Színek
 IDLE_RESET_SECS = 300  # ennyi bevitel nélküli idő után számít "elment a gép mellől"-nek
@@ -199,6 +224,7 @@ class App:
         self.next_water = time.monotonic() + self.water_secs
         self.lunch_done_date = None
         self.workday_end_done_date = None
+        self.daily_target_done_date = None
         self.reminder_win: tk.Toplevel | None = None
         self.paused_remaining = 0.0
         self.break_end = 0.0
@@ -365,13 +391,14 @@ class App:
             # szünetelhet, ezért ez a küszöb jóval hosszabb a szünetnél.
             if idle_seconds() >= IDLE_RESET_SECS:
                 self.next_break = now + self.work_secs
-            elif now >= self.next_break:
+            elif now >= self.next_break and not in_quiet_hours(self.cfg):
                 self.start_break()
         elif self.state == "break":
             self.update_break(now)
 
         if self.state != "break":
             self.check_reminders(now)
+            self.check_daily_target()
 
         title = f"{APP_NAME} – {self.remaining_text()}"
         if title != self._icon_title:  # a tálcaikon címét csak változáskor frissítjük
@@ -387,6 +414,8 @@ class App:
 
     def check_reminders(self, now: float) -> None:
         if self.reminder_win is not None:
+            return
+        if in_quiet_hours(self.cfg):
             return
         today = datetime.now()
         # Ebéd: a beállított időponttól számított 30 percen belül, naponta egyszer.
@@ -411,9 +440,31 @@ class App:
             self.next_water = now + self.water_secs
             self.show_reminder("water")
 
+    def check_daily_target(self) -> None:
+        if self.reminder_win is not None or not self.cfg.get("daily_target_enabled", True):
+            return
+        if in_quiet_hours(self.cfg):
+            return
+        today = datetime.now().date()
+        if self.daily_target_done_date == today:
+            return
+        try:
+            hours = float(self.cfg.get("daily_target_hours", 8))
+        except (TypeError, ValueError):
+            hours = 8.0
+        if hours <= 0:
+            return
+        total = self.worklog.day_total(today)
+        if self.worklog.state != "idle":
+            total += int(self.worklog.elapsed())
+        if total >= int(hours * 3600):
+            self.daily_target_done_date = today
+            self.show_reminder("target")
+
     REMINDERS = {
         "lunch": ("🍽️", "Ebédidő!", "Állj fel, egyél valami jót,\nés pihentesd a szemed is.", "#ff9f1c"),
         "workday": ("🕔", "Munkaidő vége!", "Letelt a beállított munkaidő.\nIdeje lezárni a napot.", "#e63946"),
+        "target": ("🎯", "Napi cél elérve!", "Megvan a beállított napi munkaidő-cél.\nSzép munka!", "#06d6a0"),
         "water": ("💧", "Igyál egy pohár vizet!", "Frissítsd fel magad,\nés mozgasd meg a nyakad.", "#4cc9f0"),
     }
 
@@ -430,7 +481,7 @@ class App:
         inner = tk.Frame(win, bg=BG)
         inner.pack(padx=5, pady=5)
 
-        big = kind in ("lunch", "workday")
+        big = kind in ("lunch", "workday", "target")
         tk.Label(inner, text=emoji, font=("Segoe UI Emoji", 44 if big else 32), bg=BG, fg=FG).pack(
             padx=50, pady=(22 if big else 14, 0))
         tk.Label(inner, text=title, font=("Segoe UI", 28 if big else 18, "bold"), bg=BG, fg=FG).pack(
@@ -456,7 +507,7 @@ class App:
         win.update_idletasks()
         w, h = win.winfo_reqwidth(), win.winfo_reqheight()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        if big:   # ebéd / munkaidő vége: képernyő közepén
+        if big:   # ebéd / munkaidő vége / napi cél: képernyő közepén
             x, y = (sw - w) // 2, (sh - h) // 2
         else:     # ivás: jobb alsó sarokban, a tálca felett
             x, y = sw - w - 30, sh - h - 90
@@ -585,10 +636,14 @@ class App:
                                         length=400, maximum=self.break_secs)
         self.progress.pack(pady=(0, 18), padx=40)
 
-        skip = tk.Button(card, text="Kihagyom (Esc)", font=("Segoe UI", 11), bg="#22345c", fg=FG,
-                         activebackground="#2c4378", activeforeground=FG, relief="flat",
-                         padx=18, pady=6, command=lambda: self.end_break())
-        skip.pack(pady=(0, 28))
+        btns = tk.Frame(card, bg=BG)
+        btns.pack(pady=(0, 28))
+        tk.Button(btns, text="Kihagyom (Esc)", font=("Segoe UI", 11), bg="#22345c", fg=FG,
+                  activebackground="#2c4378", activeforeground=FG, relief="flat",
+                  padx=18, pady=6, command=lambda: self.end_break()).pack(side="left", padx=6)
+        tk.Button(btns, text="+5 perc", font=("Segoe UI", 11), bg="#22345c", fg=FG,
+                  activebackground="#2c4378", activeforeground=FG, relief="flat",
+                  padx=18, pady=6, command=lambda: self.snooze_break(5)).pack(side="left", padx=6)
         win.bind("<Escape>", lambda e: self.end_break())
         win.update_idletasks()
         w, h = win.winfo_reqwidth(), win.winfo_reqheight()
@@ -614,15 +669,24 @@ class App:
             self.break_win.config(bg=color)
             self.count_label.config(fg=blend(ACCENT, "#ffffff", k))
 
-    def end_break(self) -> None:
+    def _close_break_windows(self) -> None:
         if self.overlay_win is not None:
             self.overlay_win.destroy()
             self.overlay_win = None
         if self.break_win is not None:
             self.break_win.destroy()
             self.break_win = None
+
+    def end_break(self) -> None:
+        self._close_break_windows()
         self.state = "working"
         self.next_break = time.monotonic() + self.work_secs
+
+    def snooze_break(self, minutes: int = 5) -> None:
+        """A szünetet elhalasztja: bezárja az ablakot, és N perc múlva újra jelez."""
+        self._close_break_windows()
+        self.state = "working"
+        self.next_break = time.monotonic() + max(1, minutes) * 60
 
     # ---- beállítások ablak
     def open_settings(self) -> None:
@@ -646,6 +710,19 @@ class App:
         full_var = tk.BooleanVar(value=self.cfg["fullscreen"])
         sound_var = tk.BooleanVar(value=self.cfg.get("sound_enabled", True))
         auto_var = tk.BooleanVar(value=self.cfg["autostart"])
+        target_en = tk.BooleanVar(value=self.cfg.get("daily_target_enabled", True))
+        target_h = tk.DoubleVar(value=float(self.cfg.get("daily_target_hours", 8)))
+        quiet_en = tk.BooleanVar(value=self.cfg.get("quiet_enabled", False))
+
+        def time_row(row: int, label: str, en_var, h_var, m_var) -> None:
+            ttk.Checkbutton(frm, text=label, variable=en_var).grid(row=row, column=0, sticky="w", **pad)
+            tf = ttk.Frame(frm)
+            tf.grid(row=row, column=1, **pad)
+            ttk.Spinbox(tf, from_=0, to=23, width=3, format="%02.0f", wrap=True,
+                        textvariable=h_var).pack(side="left")
+            ttk.Label(tf, text=":").pack(side="left")
+            ttk.Spinbox(tf, from_=0, to=59, width=3, format="%02.0f", wrap=True,
+                        textvariable=m_var).pack(side="left")
 
         ttk.Label(frm, text="Munka időtartam (perc):").grid(row=0, column=0, sticky="w", **pad)
         ttk.Spinbox(frm, from_=1, to=180, width=6, textvariable=work_var).grid(row=0, column=1, **pad)
@@ -662,40 +739,53 @@ class App:
         lunch_en = tk.BooleanVar(value=self.cfg["lunch_enabled"])
         lunch_h = tk.StringVar(value=f"{lh:02d}")
         lunch_m = tk.StringVar(value=f"{lm:02d}")
-        ttk.Checkbutton(frm, text="Ebéd emlékeztető", variable=lunch_en).grid(
-            row=5, column=0, sticky="w", **pad)
-        tfrm = ttk.Frame(frm)
-        tfrm.grid(row=5, column=1, **pad)
-        ttk.Spinbox(tfrm, from_=0, to=23, width=3, format="%02.0f", wrap=True,
-                    textvariable=lunch_h).pack(side="left")
-        ttk.Label(tfrm, text=":").pack(side="left")
-        ttk.Spinbox(tfrm, from_=0, to=59, width=3, format="%02.0f", wrap=True,
-                    textvariable=lunch_m).pack(side="left")
+        time_row(5, "Ebéd emlékeztető", lunch_en, lunch_h, lunch_m)
 
         wh, wm = parse_hhmm(self.cfg.get("workday_end_time", "17:00"), (17, 0))
         workday_en = tk.BooleanVar(value=self.cfg.get("workday_end_enabled", True))
         workday_h = tk.StringVar(value=f"{wh:02d}")
         workday_m = tk.StringVar(value=f"{wm:02d}")
-        ttk.Checkbutton(frm, text="Munkaidő vége emlékeztető", variable=workday_en).grid(
-            row=6, column=0, sticky="w", **pad)
-        wtfrm = ttk.Frame(frm)
-        wtfrm.grid(row=6, column=1, **pad)
-        ttk.Spinbox(wtfrm, from_=0, to=23, width=3, format="%02.0f", wrap=True,
-                    textvariable=workday_h).pack(side="left")
-        ttk.Label(wtfrm, text=":").pack(side="left")
-        ttk.Spinbox(wtfrm, from_=0, to=59, width=3, format="%02.0f", wrap=True,
-                    textvariable=workday_m).pack(side="left")
+        time_row(6, "Munkaidő vége emlékeztető", workday_en, workday_h, workday_m)
+
+        qsh, qsm = parse_hhmm(self.cfg.get("quiet_start", "10:00"), (10, 0))
+        qeh, qem = parse_hhmm(self.cfg.get("quiet_end", "11:00"), (11, 0))
+        quiet_sh = tk.StringVar(value=f"{qsh:02d}")
+        quiet_sm = tk.StringVar(value=f"{qsm:02d}")
+        quiet_eh = tk.StringVar(value=f"{qeh:02d}")
+        quiet_em = tk.StringVar(value=f"{qem:02d}")
+        ttk.Checkbutton(frm, text="Csendes órák (ne zavarj)", variable=quiet_en).grid(
+            row=7, column=0, sticky="w", **pad)
+        qfrm = ttk.Frame(frm)
+        qfrm.grid(row=7, column=1, **pad)
+        for v in (quiet_sh,):
+            ttk.Spinbox(qfrm, from_=0, to=23, width=3, format="%02.0f", wrap=True,
+                        textvariable=v).pack(side="left")
+        ttk.Label(qfrm, text=":").pack(side="left")
+        ttk.Spinbox(qfrm, from_=0, to=59, width=3, format="%02.0f", wrap=True,
+                    textvariable=quiet_sm).pack(side="left")
+        ttk.Label(qfrm, text="–").pack(side="left", padx=4)
+        ttk.Spinbox(qfrm, from_=0, to=23, width=3, format="%02.0f", wrap=True,
+                    textvariable=quiet_eh).pack(side="left")
+        ttk.Label(qfrm, text=":").pack(side="left")
+        ttk.Spinbox(qfrm, from_=0, to=59, width=3, format="%02.0f", wrap=True,
+                    textvariable=quiet_em).pack(side="left")
 
         water_en = tk.BooleanVar(value=self.cfg["water_enabled"])
         water_min = tk.IntVar(value=self.cfg["water_minutes"])
         ttk.Checkbutton(frm, text="Ivás emlékeztető (percenként):", variable=water_en).grid(
-            row=7, column=0, sticky="w", **pad)
+            row=8, column=0, sticky="w", **pad)
         ttk.Spinbox(frm, from_=15, to=240, increment=15, width=6,
-                    textvariable=water_min).grid(row=7, column=1, **pad)
+                    textvariable=water_min).grid(row=8, column=1, **pad)
 
-        ttk.Separator(frm).grid(row=8, column=0, columnspan=2, sticky="ew", padx=14, pady=4)
+        ttk.Separator(frm).grid(row=9, column=0, columnspan=2, sticky="ew", padx=14, pady=4)
+        ttk.Checkbutton(frm, text="Napi munkaidő-cél (óra):", variable=target_en).grid(
+            row=10, column=0, sticky="w", **pad)
+        ttk.Spinbox(frm, from_=1, to=16, increment=0.5, width=6,
+                    textvariable=target_h).grid(row=10, column=1, **pad)
+
+        ttk.Separator(frm).grid(row=11, column=0, columnspan=2, sticky="ew", padx=14, pady=4)
         ttk.Checkbutton(frm, text="Indítás a Windows-szal", variable=auto_var).grid(
-            row=9, column=0, columnspan=2, sticky="w", **pad)
+            row=12, column=0, columnspan=2, sticky="w", **pad)
 
         def close() -> None:
             self.settings_win = None
@@ -710,12 +800,19 @@ class App:
                 lunch_min = max(0, min(59, int(lunch_m.get())))
                 workday_hour = max(0, min(23, int(workday_h.get())))
                 workday_min = max(0, min(59, int(workday_m.get())))
+                quiet_s_h = max(0, min(23, int(quiet_sh.get())))
+                quiet_s_m = max(0, min(59, int(quiet_sm.get())))
+                quiet_e_h = max(0, min(23, int(quiet_eh.get())))
+                quiet_e_m = max(0, min(59, int(quiet_em.get())))
+                target = max(0.5, min(16.0, float(target_h.get())))
             except (tk.TclError, ValueError):
                 return
             changed = work != self.cfg["work_minutes"]
             water_changed = water != self.cfg["water_minutes"]
             old_lunch = self.cfg["lunch_time"]
             old_workday = self.cfg.get("workday_end_time", "17:00")
+            old_target = float(self.cfg.get("daily_target_hours", 8))
+            old_target_en = bool(self.cfg.get("daily_target_enabled", True))
             self.cfg.update(work_minutes=work, break_seconds=brk,
                             fullscreen=bool(full_var.get()), autostart=bool(auto_var.get()),
                             sound_enabled=bool(sound_var.get()),
@@ -723,6 +820,11 @@ class App:
                             lunch_time=f"{lunch_hour:02d}:{lunch_min:02d}",
                             workday_end_enabled=bool(workday_en.get()),
                             workday_end_time=f"{workday_hour:02d}:{workday_min:02d}",
+                            quiet_enabled=bool(quiet_en.get()),
+                            quiet_start=f"{quiet_s_h:02d}:{quiet_s_m:02d}",
+                            quiet_end=f"{quiet_e_h:02d}:{quiet_e_m:02d}",
+                            daily_target_enabled=bool(target_en.get()),
+                            daily_target_hours=target,
                             water_enabled=bool(water_en.get()), water_minutes=water)
             if water_changed:
                 self.next_water = time.monotonic() + self.water_secs
@@ -730,6 +832,8 @@ class App:
                 self.lunch_done_date = None
             if self.cfg["workday_end_time"] != old_workday:
                 self.workday_end_done_date = None
+            if abs(target - old_target) > 0.01 or bool(target_en.get()) != old_target_en:
+                self.daily_target_done_date = None
             save_config(self.cfg)
             try:
                 set_autostart(self.cfg["autostart"])
@@ -740,19 +844,29 @@ class App:
             close()
 
         btns = ttk.Frame(frm)
-        btns.grid(row=10, column=0, columnspan=2, pady=(10, 0))
+        btns.grid(row=13, column=0, columnspan=2, pady=(10, 0))
         ttk.Button(btns, text="Mentés", command=save).pack(side="left", padx=4)
         ttk.Button(btns, text="Mégse", command=close).pack(side="left", padx=4)
         win.protocol("WM_DELETE_WINDOW", close)
 
-    # ---- kilépés
     # ---- munkaidő-stopper
     def open_worklog(self) -> None:
         if self.worklog_win is not None:
             self.worklog_win.show()
             return
         colors = {"bg": BG, "fg": FG, "accent": ACCENT, "muted": MUTED}
-        self.worklog_win = WorkLogWindow(self.root, self.worklog, colors, self._worklog_closed, self.tasks)
+
+        def target_info():
+            enabled = bool(self.cfg.get("daily_target_enabled", True))
+            try:
+                hours = float(self.cfg.get("daily_target_hours", 8))
+            except (TypeError, ValueError):
+                hours = 8.0
+            return enabled, hours
+
+        self.worklog_win = WorkLogWindow(
+            self.root, self.worklog, colors, self._worklog_closed, self.tasks, target_info
+        )
         self.worklog_win.show()
 
     def _worklog_closed(self) -> None:

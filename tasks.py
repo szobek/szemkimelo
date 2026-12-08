@@ -9,7 +9,7 @@ import json
 import os
 import tempfile
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 
 class TaskList:
@@ -109,6 +109,15 @@ class TaskList:
         return sorted((t for t in self.tasks if t.get("done_at")
                        and (d := self._day_of(t["done_at"])).year == year and d.month == month),
                       key=lambda t: t["done_at"])
+
+    def done_in_week(self, day: date) -> list[dict]:
+        """A nap hetének (hétfő–vasárnap) elvégzett teendői."""
+        start = day - timedelta(days=day.weekday())
+        end = start + timedelta(days=6)
+        return sorted(
+            (t for t in self.tasks if t.get("done_at") and start <= self._day_of(t["done_at"]) <= end),
+            key=lambda t: t["done_at"],
+        )
 
     def today_view(self, today: date | None = None) -> list[dict]:
         """A mai lista: az összes nyitott teendő (sorrendben), utána a ma elvégzettek."""

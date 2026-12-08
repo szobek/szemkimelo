@@ -27,6 +27,8 @@ munkaidő-vége- és vízivás-emlékeztetővel. Natív Kotlin + Jetpack Compose
 - **Ebéd emlékeztető** beállítható időponttal, napi egyszer. Az értesítésről elhalasztható 10 percre.
 - **Munkaidő vége emlékeztető** beállítható időponttal (alapból 17:00), napi egyszer, elhalasztható
   10 percre.
+- **Csendes órák**, **napi munkaidő-cél**, **heti összesítő**, szünet **+5 perc** elhalasztás.
+- **Kezdőképernyő-widget:** következő szünet + munkaidő-stopper (helyi adat, nincs internet).
 - A `+` / `−` gombok nyomva tartva folyamatosan (egyre gyorsabban) változtatják az értéket.
 - A beállítások módosítása után az időzítés magától frissül, nem kell újraindítani az appot.
 - Újraindítás után az emlékeztetők maguktól folytatódnak.

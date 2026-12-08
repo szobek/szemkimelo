@@ -24,6 +24,7 @@ object Notifications {
     const val ID_LUNCH = 3
     const val ID_BREAK = 4
     const val ID_WORKDAY = 5
+    const val ID_TARGET = 6
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -143,6 +144,12 @@ object Notifications {
             .build()
     )
 
+    fun dailyTarget(ctx: Context) = show(
+        ctx, ID_TARGET,
+        alertBuilder(ctx, "🎯 Napi cél elérve!", "Megvan a beállított napi munkaidő-cél. Szép munka!")
+            .build()
+    )
+
     /**
      * A szünet értesítése. Zárolt képernyőn vagy kikapcsolt kijelzőnél a teljes képernyős értesítés
      * ([fullScreen]) a [BreakActivity]-t indítja a zárolt képernyő fölött. Egyébként felugró
@@ -166,6 +173,7 @@ object Notifications {
         )
         builder.setContentIntent(activity)
         if (fullScreen) builder.setFullScreenIntent(activity, true)
+        builder.addAction(0, "+5 perc", serviceAction(ctx, ReminderService.ACTION_BREAK_SNOOZE, 8))
         show(ctx, ID_BREAK, builder.build())
     }
 

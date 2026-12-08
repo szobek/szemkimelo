@@ -31,11 +31,17 @@ class BreakActivity : Activity() {
         val c = BreakContent(this)
         content = c
         setContentView(
-            c.build(prefs.breakSeconds, prefs.workMinutes, BreakContent.SOLID_BG) {
-                // Kihagyás vagy lejárat: a szolgáltatás újraindítja a munkaidőt.
-                ReminderService.send(this, ReminderService.ACTION_BREAK_FINISHED)
-                finish()
-            }
+            c.build(
+                prefs.breakSeconds, prefs.workMinutes, BreakContent.SOLID_BG,
+                onDone = {
+                    ReminderService.send(this, ReminderService.ACTION_BREAK_FINISHED)
+                    finish()
+                },
+                onSnooze = {
+                    ReminderService.send(this, ReminderService.ACTION_BREAK_SNOOZE)
+                    finish()
+                },
+            )
         )
         c.start()
     }

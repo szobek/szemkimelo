@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -72,10 +73,13 @@ fun WorkLogScreen() {
     val ctx = LocalContext.current
     val log = remember { WorkLog(ctx) }
     val tasks = remember { TaskStore(ctx) }
+    val prefs = remember { Prefs(ctx) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var day by remember { mutableStateOf(LocalDate.now()) }
     var dialog by remember { mutableStateOf<NoteDialog?>(null) }
     var deleteTarget by remember { mutableStateOf<WorkEntry?>(null) }
+    var showWeek by remember { mutableStateOf(false) }
+    var tick by remember { mutableLongStateOf(0L) }
 
     // Korábban exportált CSV visszatöltése (a Drive-on vagy a telefonon lévő fájlból).
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -97,6 +101,11 @@ fun WorkLogScreen() {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 now = System.currentTimeMillis()
+                tick++
+                if (tick % 60L == 0L) { // ~30 mp-enként
+                    ReminderService.send(ctx, ReminderService.ACTION_CHECK_TARGET)
+                    StatusWidgetProvider.updateAll(ctx)
+                }
                 delay(500)
             }
         }
@@ -141,6 +150,40 @@ fun WorkLogScreen() {
                 TextButton(onClick = { log.delete(target.id); deleteTarget = null }) { Text("Törlés") }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Mégse") } }
+        )
+    }
+
+    if (showWeek) {
+        val start = log.weekStart(day)
+        val end = start.plusDays(6)
+        val weekDone = tasks.doneInWeek(day)
+        var weekTotal = 0
+        val lines = buildString {
+            log.weekDayTotals(day).forEach { (d, secs) ->
+                val running = if (d == today && state != WorkState.IDLE) elapsedSec else 0
+                val daySecs = secs + running
+                weekTotal += daySecs
+                val name = d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("hu"))
+                append("%02d.%02d. %s: %s\n".format(d.monthValue, d.dayOfMonth, name, if (daySecs > 0) fmtDur(daySecs) else "—"))
+            }
+            append("\nÖsszesen: ${fmtDur(weekTotal)}")
+            if (weekDone.isNotEmpty()) {
+                append("\n\nElvégzett teendők (${weekDone.size}):\n")
+                weekDone.take(12).forEach { append("✓ ${it.text}\n") }
+                if (weekDone.size > 12) append("… és még ${weekDone.size - 12}")
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { showWeek = false },
+            title = {
+                Text(
+                    "Hét: %04d.%02d.%02d. – %02d.%02d.".format(
+                        start.year, start.monthValue, start.dayOfMonth, end.monthValue, end.dayOfMonth
+                    )
+                )
+            },
+            text = { Text(lines.trim()) },
+            confirmButton = { TextButton(onClick = { showWeek = false }) { Text("Bezárás") } }
         )
     }
 
@@ -207,6 +250,22 @@ fun WorkLogScreen() {
                     if (runningPart > 0) " (futó: ${fmtDur(runningPart)})" else "",
                 color = Accent, fontSize = 18.sp, fontWeight = FontWeight.SemiBold
             )
+            if (prefs.dailyTargetEnabled && prefs.dailyTargetHours > 0f) {
+                val goal = (prefs.dailyTargetHours * 3600).toInt()
+                val pct = (total.toFloat() / goal).coerceIn(0f, 1f)
+                Text(
+                    "Napi cél: ${fmtDur(total)} / ${fmtDur(goal)} (${(pct * 100).toInt()}%)",
+                    color = Muted, fontSize = 14.sp
+                )
+                LinearProgressIndicator(
+                    progress = { pct },
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = Accent,
+                )
+            }
+            OutlinedButton(onClick = { showWeek = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Heti összesítő")
+            }
 
             if (doneTasks.isNotEmpty()) {
                 Text("Elvégzett teendők (${doneTasks.size})", color = Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

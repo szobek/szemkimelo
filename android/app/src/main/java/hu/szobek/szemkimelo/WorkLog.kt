@@ -28,7 +28,8 @@ enum class WorkState { IDLE, RUNNING, PAUSED }
  * helyesen folytatódik a futó mérés.
  */
 class WorkLog(context: Context) {
-    private val file = File(context.applicationContext.filesDir, "worklog.json")
+    private val appContext = context.applicationContext
+    private val file = File(appContext.filesDir, "worklog.json")
 
     var entries: List<WorkEntry> = emptyList()
         private set
@@ -125,6 +126,18 @@ class WorkLog(context: Context) {
         entries.filter { it.day == day }.sortedBy { it.startMs }
 
     fun dayTotalSeconds(day: LocalDate): Int = entries.filter { it.day == day }.sumOf { it.seconds }
+
+    fun weekStart(day: LocalDate): LocalDate = day.minusDays((day.dayOfWeek.value - 1).toLong())
+
+    fun weekDays(day: LocalDate): List<LocalDate> {
+        val start = weekStart(day)
+        return (0..6).map { start.plusDays(it.toLong()) }
+    }
+
+    fun weekTotalSeconds(day: LocalDate): Int = weekDays(day).sumOf { dayTotalSeconds(it) }
+
+    fun weekDayTotals(day: LocalDate): List<Pair<LocalDate, Int>> =
+        weekDays(day).map { it to dayTotalSeconds(it) }
 
     // ---------------------------------------------------------------- export
     fun monthEntries(month: YearMonth): List<WorkEntry> =
@@ -288,6 +301,8 @@ class WorkLog(context: Context) {
     private fun changed() {
         version++
         save()
+        StatusWidgetProvider.updateAll(appContext)
+        ReminderService.send(appContext, ReminderService.ACTION_CHECK_TARGET)
     }
 
     private fun save() {

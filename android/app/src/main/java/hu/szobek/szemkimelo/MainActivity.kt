@@ -167,6 +167,13 @@ private fun MainScreen() {
     var workdayOn by remember { mutableStateOf(prefs.workdayEndEnabled) }
     var workdayH by remember { mutableIntStateOf(prefs.workdayEndHour) }
     var workdayM by remember { mutableIntStateOf(prefs.workdayEndMinute) }
+    var quietOn by remember { mutableStateOf(prefs.quietEnabled) }
+    var quietSh by remember { mutableIntStateOf(prefs.quietStartHour) }
+    var quietSm by remember { mutableIntStateOf(prefs.quietStartMinute) }
+    var quietEh by remember { mutableIntStateOf(prefs.quietEndHour) }
+    var quietEm by remember { mutableIntStateOf(prefs.quietEndMinute) }
+    var targetOn by remember { mutableStateOf(prefs.dailyTargetEnabled) }
+    var targetHours by remember { mutableStateOf(prefs.dailyTargetHours) }
     var waterOn by remember { mutableStateOf(prefs.waterEnabled) }
     var waterMin by remember { mutableIntStateOf(prefs.waterMinutes) }
     var sound by remember { mutableStateOf(prefs.sound) }
@@ -206,7 +213,10 @@ private fun MainScreen() {
      * gomb) csak a változások megállta után küldjük el, nem minden lépésnél.
      */
     var firstRun by remember { mutableStateOf(true) }
-    LaunchedEffect(workMin, waterMin, waterOn, lunchOn, lunchH, lunchM, workdayOn, workdayH, workdayM) {
+    LaunchedEffect(
+        workMin, waterMin, waterOn, lunchOn, lunchH, lunchM,
+        workdayOn, workdayH, workdayM, quietOn, quietSh, quietSm, quietEh, quietEm
+    ) {
         if (firstRun) {
             firstRun = false
             return@LaunchedEffect
@@ -387,6 +397,52 @@ private fun MainScreen() {
                             prefs.workdayEndHour = h; prefs.workdayEndMinute = m
                         }, workdayH, workdayM, true).show()
                     }) { Text("%02d:%02d".format(workdayH, workdayM)) }
+                }
+            }
+        }
+
+        // --- Csendes órák
+        SectionCard("Csendes órák") {
+            SwitchRow("Ne zavarj (csendes órák)", quietOn) {
+                quietOn = it; prefs.quietEnabled = it
+            }
+            if (quietOn) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Kezdet", Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(ctx, { _, h, m ->
+                            quietSh = h; quietSm = m
+                            prefs.quietStartHour = h; prefs.quietStartMinute = m
+                        }, quietSh, quietSm, true).show()
+                    }) { Text("%02d:%02d".format(quietSh, quietSm)) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Vége", Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(ctx, { _, h, m ->
+                            quietEh = h; quietEm = m
+                            prefs.quietEndHour = h; prefs.quietEndMinute = m
+                        }, quietEh, quietEm, true).show()
+                    }) { Text("%02d:%02d".format(quietEh, quietEm)) }
+                }
+                Text(
+                    "Ebben az időszakban nincs szünet-, ivás-, ebéd- és munkaidő-vége jelzés.",
+                    color = Muted, fontSize = 13.sp
+                )
+            }
+        }
+
+        // --- Napi cél
+        SectionCard("Napi cél") {
+            SwitchRow("Napi munkaidő-cél", targetOn) {
+                targetOn = it; prefs.dailyTargetEnabled = it; prefs.dailyTargetDoneDay = 0
+            }
+            if (targetOn) {
+                val hoursInt = targetHours.toInt().coerceIn(1, 16)
+                Stepper("Cél (óra)", hoursInt, 1, 16, 1) {
+                    targetHours = it.toFloat()
+                    prefs.dailyTargetHours = it.toFloat()
+                    prefs.dailyTargetDoneDay = 0
                 }
             }
         }

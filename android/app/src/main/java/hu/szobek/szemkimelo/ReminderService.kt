@@ -45,6 +45,17 @@ class ReminderService : Service() {
         val action = intent?.action ?: ACTION_RESTORE
         startInForeground()
 
+        if (action == ACTION_CHECK_TARGET) {
+            checkDailyTarget()
+            // Ha nem fut az emlékeztető, ne tartsuk életben a szolgáltatást csak a cél ellenőrzéséhez.
+            if (!prefs.running && !breakActive) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            startInForeground()
+            return START_STICKY
+        }
+
         if (action == ACTION_STOP || (!prefs.running && action != ACTION_START)) {
             stopEverything()
             return START_NOT_STICKY
@@ -57,7 +68,16 @@ class ReminderService : Service() {
                 scheduleAll()
             }
             ACTION_RESTORE -> updateForeground()
-            Scheduler.ACTION_BREAK, ACTION_BREAK_NOW -> handleBreak()
+            Scheduler.ACTION_BREAK, ACTION_BREAK_NOW -> {
+                if (action == ACTION_BREAK_NOW || !prefs.inQuietHours(now)) handleBreak()
+                else {
+                    // Csendes órák: a szünet a csendes időszak végéig vár.
+                    val delay = quietRemainingMs(now)
+                    prefs.nextBreakAt = now + delay
+                    Scheduler.set(this, Scheduler.ACTION_BREAK, prefs.nextBreakAt)
+                    updateForeground()
+                }
+            }
             ACTION_TEST -> if (!breakActive) {
                 // Teszt: valódi ébresztővel, 10 másodperc múlva indul a szünet (közben át lehet váltani másik appra).
                 prefs.nextBreakAt = now + 10_000L
@@ -65,22 +85,27 @@ class ReminderService : Service() {
                 updateForeground()
             }
             ACTION_BREAK_FINISHED -> if (breakActive) finishBreak()
+            ACTION_BREAK_SNOOZE -> snoozeBreak(5)
             Scheduler.ACTION_WATER -> {
-                if (prefs.waterEnabled) {
+                if (prefs.waterEnabled && !prefs.inQuietHours(now)) {
                     Notifications.water(this)
                     Scheduler.set(this, Scheduler.ACTION_WATER, now + prefs.waterMinutes * 60_000L)
+                } else if (prefs.waterEnabled) {
+                    Scheduler.set(this, Scheduler.ACTION_WATER, now + quietRemainingMs(now))
                 }
             }
             Scheduler.ACTION_LUNCH -> {
                 if (prefs.lunchEnabled) {
-                    Notifications.lunch(this)
+                    if (!prefs.inQuietHours(now)) Notifications.lunch(this)
                     Scheduler.set(
                         this, Scheduler.ACTION_LUNCH,
                         Scheduler.nextLunchMillis(prefs.lunchHour, prefs.lunchMinute)
                     )
                 }
             }
-            Scheduler.ACTION_LUNCH_SNOOZED -> Notifications.lunch(this)
+            Scheduler.ACTION_LUNCH_SNOOZED -> {
+                if (!prefs.inQuietHours(now)) Notifications.lunch(this)
+            }
             ACTION_LUNCH_SNOOZE -> {
                 Notifications.cancel(this, Notifications.ID_LUNCH)
                 Scheduler.set(this, Scheduler.ACTION_LUNCH_SNOOZED, now + 10 * 60_000L)
@@ -88,14 +113,16 @@ class ReminderService : Service() {
             ACTION_LUNCH_DONE -> Notifications.cancel(this, Notifications.ID_LUNCH)
             Scheduler.ACTION_WORKDAY -> {
                 if (prefs.workdayEndEnabled) {
-                    Notifications.workdayEnd(this)
+                    if (!prefs.inQuietHours(now)) Notifications.workdayEnd(this)
                     Scheduler.set(
                         this, Scheduler.ACTION_WORKDAY,
                         Scheduler.nextDailyMillis(prefs.workdayEndHour, prefs.workdayEndMinute)
                     )
                 }
             }
-            Scheduler.ACTION_WORKDAY_SNOOZED -> Notifications.workdayEnd(this)
+            Scheduler.ACTION_WORKDAY_SNOOZED -> {
+                if (!prefs.inQuietHours(now)) Notifications.workdayEnd(this)
+            }
             ACTION_WORKDAY_SNOOZE -> {
                 Notifications.cancel(this, Notifications.ID_WORKDAY)
                 Scheduler.set(this, Scheduler.ACTION_WORKDAY_SNOOZED, now + 10 * 60_000L)
@@ -176,7 +203,11 @@ class ReminderService : Service() {
 
         val shown = Settings.canDrawOverlays(this) && runCatching {
             overlay = BreakOverlay(this).also {
-                it.show(prefs.breakSeconds, prefs.workMinutes) { finishBreak() }
+                it.show(
+                    prefs.breakSeconds, prefs.workMinutes,
+                    onDone = { finishBreak() },
+                    onSnooze = { snoozeBreak(5) },
+                )
             }
         }.isSuccess
         prefs.lastBreakMode = if (shown) "overlay + értesítés" else "csak értesítés (nincs overlay)"
@@ -201,6 +232,45 @@ class ReminderService : Service() {
         prefs.nextBreakAt = System.currentTimeMillis() + prefs.workMinutes * 60_000L
         Scheduler.set(this, Scheduler.ACTION_BREAK, prefs.nextBreakAt)
         updateForeground()
+        StatusWidgetProvider.updateAll(this)
+    }
+
+    /** Szünet elhalasztása: bezárja a képernyőt, és N perc múlva újra jelez (nem teljes munkaciklus). */
+    private fun snoozeBreak(minutes: Int) {
+        handler.removeCallbacks(finishRunnable)
+        dismissBreak()
+        if (!prefs.running) return
+        val at = System.currentTimeMillis() + minutes * 60_000L
+        prefs.nextBreakAt = at
+        Scheduler.set(this, Scheduler.ACTION_BREAK, at)
+        updateForeground()
+        StatusWidgetProvider.updateAll(this)
+    }
+
+    private fun quietRemainingMs(now: Long): Long {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val end = prefs.quietEndHour * 60 + prefs.quietEndMinute
+        val cur = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        var mins = end - cur
+        if (mins <= 0) mins += 24 * 60
+        return mins * 60_000L
+    }
+
+    private fun checkDailyTarget() {
+        if (!prefs.dailyTargetEnabled) return
+        if (prefs.inQuietHours()) return
+        val hours = prefs.dailyTargetHours
+        if (hours <= 0f) return
+        val today = java.time.LocalDate.now()
+        val dayKey = today.year * 10_000 + today.monthValue * 100 + today.dayOfMonth
+        if (prefs.dailyTargetDoneDay == dayKey) return
+        val log = WorkLog(this)
+        var total = log.dayTotalSeconds(today)
+        if (log.state != WorkState.IDLE) total += ((log.elapsedMs() + 500) / 1000).toInt()
+        if (total >= (hours * 3600).toInt()) {
+            prefs.dailyTargetDoneDay = dayKey
+            Notifications.dailyTarget(this)
+        }
     }
 
     private fun dismissBreak() {
@@ -255,6 +325,7 @@ class ReminderService : Service() {
     private fun updateForeground() {
         getSystemService(NotificationManager::class.java)
             .notify(Notifications.ID_FOREGROUND, Notifications.foreground(this, prefs.nextBreakAt))
+        StatusWidgetProvider.updateAll(this)
     }
 
     private fun stopEverything() {
@@ -265,9 +336,10 @@ class ReminderService : Service() {
         handler.removeCallbacksAndMessages(null)
         listOf(
             Notifications.ID_WATER, Notifications.ID_LUNCH,
-            Notifications.ID_BREAK, Notifications.ID_WORKDAY,
+            Notifications.ID_BREAK, Notifications.ID_WORKDAY, Notifications.ID_TARGET,
         ).forEach { Notifications.cancel(this, it) }
         stopForeground(STOP_FOREGROUND_REMOVE)
+        StatusWidgetProvider.updateAll(this)
         stopSelf()
     }
 
@@ -289,6 +361,8 @@ class ReminderService : Service() {
         const val ACTION_LUNCH_DONE = "hu.szobek.szemkimelo.action.LUNCH_DONE"
         const val ACTION_WORKDAY_SNOOZE = "hu.szobek.szemkimelo.action.WORKDAY_SNOOZE"
         const val ACTION_WORKDAY_DONE = "hu.szobek.szemkimelo.action.WORKDAY_DONE"
+        const val ACTION_BREAK_SNOOZE = "hu.szobek.szemkimelo.action.BREAK_SNOOZE"
+        const val ACTION_CHECK_TARGET = "hu.szobek.szemkimelo.action.CHECK_TARGET"
 
         fun send(context: Context, action: String) {
             ContextCompat.startForegroundService(

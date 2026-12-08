@@ -15,8 +15,8 @@ Mellé ebéd-, munkaidő-vége- és vízivás-emlékeztetőt is ad.
 
 | Platform | Letöltés | Mit kell tudni |
 |---|---|---|
-| 🪟 **Windows** | [Szemkimelo.exe – v1.4.0](https://github.com/szobek/szemkimelo/releases/tag/v1.4.0) | Önállóan fut, Python nem kell hozzá |
-| 🤖 **Android** | [Szemkimelo-android.apk – v1.3.0](https://github.com/szobek/szemkimelo/releases/tag/android-v1.3.0) | Android 8.0 vagy újabb, oldaltöltéssel telepíthető |
+| 🪟 **Windows** | [Szemkimelo.exe – v1.5.0](https://github.com/szobek/szemkimelo/releases/tag/v1.5.0) | Önállóan fut, Python nem kell hozzá |
+| 🤖 **Android** | [Szemkimelo-android.apk – v1.4.0](https://github.com/szobek/szemkimelo/releases/tag/android-v1.4.0) | Android 8.0 vagy újabb, oldaltöltéssel telepíthető |
 
 Az app **nem használ internetet**, nem gyűjt és nem küld adatot. A Windowsos változat beállításai egyetlen
 helyi fájlban vannak, az Androidos az app saját tárolójában.
@@ -29,11 +29,13 @@ helyi fájlban vannak, az Androidos az app saját tárolójában.
 
 - **Szünet-figyelmeztetés** a beállított munka időtartam leteltekor: sötétített képernyő (minden monitoron),
   nagy visszaszámláló, folyamatjelző, pulzáló keret, hangjelzés és tálcaértesítés (a hang kikapcsolható).
-- A szünet kihagyható (`Esc` vagy a `Kihagyom` gomb).
+- A szünet kihagyható (`Esc` vagy a `Kihagyom` gomb), vagy **+5 perc** elhalasztással újraütemezhető.
 - **Ebéd emlékeztető** beállítható időponttal. Naponta egyszer jelenik meg, a megadott időponttól számított
   30 percen belül, és elhalasztható 10 percre.
 - **Munkaidő vége emlékeztető** beállítható időponttal (alapból 17:00). Naponta egyszer, elhalasztható
   10 percre: jelzi, hogy letelt a beállított munkaidő.
+- **Csendes órák (ne zavarj):** beállítható időablak, amiben nincs szünet-, ivás-, ebéd- és munkaidő-vége
+  jelzés (például meeting idejére).
 - **Ivás emlékeztető** óránként (15–240 perc között állítható): kis ablak a jobb alsó sarokban, ami magától
   eltűnik.
 - **Okos időzítő:** ha 5 percnél tovább nem érintetted a gépet, az már pihenésnek számít, ezért az időzítő
@@ -55,6 +57,9 @@ Azt méri, mennyit dolgoztál. A szünet-emlékeztetőtől független: a szünet
 - **Leállítás:** a hátralévő időt menti megjegyzéssel, és a stopper nullázódik.
 - **Napi összesítő:** naponként listázza a bejegyzéseket (kezdés, időtartam, megjegyzés) és az összeget. A
   napok között lapozhatsz, a megjegyzés szerkeszthető (dupla kattintás), a bejegyzés törölhető.
+- **Napi cél:** beállítható óraszám (alapból 8). A napi összesítőn folyamatjelző mutatja az előrehaladást;
+  a cél elérésekor jelzés jön.
+- **Heti összesítő** (`Hét` gomb): a hét napjainak órái és az elvégzett teendők.
 - **Hónap exportálása (CSV):** a kijelzett nap hónapját menti fájlba. Excelben közvetlenül megnyitható
   (pontosvesszős, ékezethelyes). Tartalma: a hónap bejegyzései (dátum, kezdés, időtartam, tizedes óra,
   megjegyzés), napi összesítők és a havi összeg, valamint a hónapban elvégzett és az összes nyitott teendő.
@@ -120,6 +125,8 @@ A teendők a `%APPDATA%\Szemkimelo\tasks.json` fájlban vannak.
 | Hangjelzés | be | Szünet és emlékeztetők |
 | Ebéd emlékeztető | be, 12:00 | Az időpont szabadon állítható |
 | Munkaidő vége emlékeztető | be, 17:00 | Az időpont szabadon állítható |
+| Csendes órák | ki, 10:00–11:00 | Ne zavarj ablak |
+| Napi munkaidő-cél | be, 8 óra | Jelzés a cél elérésekor |
 | Ivás emlékeztető | be, 60 percenként | 15–240 perc között |
 | Indítás a Windows-szal | ki | |
 
@@ -163,6 +170,8 @@ Natív Kotlin + Jetpack Compose app, ugyanazokkal az alapfunkciókkal. Részlete
 
 - 20 percenként teljes képernyős visszaszámláló jelenik meg más appok felett, **zárolt képernyőn is**.
 - Hangjelzés és rezgés (külön kapcsolható), ivás, ebéd és munkaidő-vége emlékeztető értesítésként.
+- Csendes órák, napi munkaidő-cél (folyamatjelző + jelzés), heti összesítő, szünet **+5 perc** elhalasztás.
+- Kezdőképernyő-widget: következő szünet és a munkaidő-stopper állapota (helyi adat, nincs internet).
 - **Munkaidő stopper** a `⏱ Munkaidő` fülön: indítás/szünet, részidő megjegyzéssel, leállítás és napi összesítő.
   A mérés akkor is fut, ha az app a háttérben van vagy a rendszer leállította. A hónap **CSV-ben
   exportálható** és megosztható (Drive, e-mail stb.), az exportált fájl pedig **visszaimportálható**
@@ -174,7 +183,7 @@ Natív Kotlin + Jetpack Compose app, ugyanazokkal az alapfunkciókkal. Részlete
 
 ### Telepítés
 
-1. Töltsd le az APK-t a [Releases](https://github.com/szobek/szemkimelo/releases/tag/android-v1.3.0) oldalról. Ha az 1.0.1-es vagy régebbi
+1. Töltsd le az APK-t a [Releases](https://github.com/szobek/szemkimelo/releases/tag/android-v1.4.0) oldalról. Ha az 1.0.1-es vagy régebbi
    verzió van fent, előbb töröld le (a v1.0.2-től az APK saját, állandó kulccsal van aláírva, ezért ez egyszer
    szükséges; a későbbi frissítések már a telepített fölé kerülnek).
 2. Nyisd meg, és engedélyezd az ismeretlen forrásból való telepítést.

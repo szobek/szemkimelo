@@ -36,6 +36,7 @@ class BreakContent(private val ctx: Context) {
     private var endAt = 0L
     private var totalMs = 0L
     private var onDone: (() -> Unit)? = null
+    private var onSnooze: (() -> Unit)? = null
     private var done = false
 
     private fun dp(v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
@@ -53,8 +54,15 @@ class BreakContent(private val ctx: Context) {
         LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
     /** Felépíti a nézetet. A visszaszámlálás a [start] hívásra indul. */
-    fun build(seconds: Int, workMinutes: Int, backgroundColor: Int, onDone: () -> Unit): FrameLayout {
+    fun build(
+        seconds: Int,
+        workMinutes: Int,
+        backgroundColor: Int,
+        onDone: () -> Unit,
+        onSnooze: (() -> Unit)? = null,
+    ): FrameLayout {
         this.onDone = onDone
+        this.onSnooze = onSnooze
         totalMs = seconds * 1000L
 
         val cardBg = GradientDrawable().apply {
@@ -86,14 +94,26 @@ class BreakContent(private val ctx: Context) {
             progressBackgroundTintList = ColorStateList.valueOf(0xFF22345C.toInt())
         }.also { content.addView(it, linear(top = 12, width = ViewGroup.LayoutParams.MATCH_PARENT)) }
 
-        val skip = text("Kihagyom", 16f, Color.WHITE).apply {
+        fun actionBtn(label: String, click: () -> Unit) = text(label, 16f, Color.WHITE).apply {
             background = GradientDrawable().apply {
                 setColor(0xFF22345C.toInt()); cornerRadius = dp(12).toFloat()
             }
-            setPadding(dp(28), dp(12), dp(28), dp(12))
-            setOnClickListener { finish() }
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            setOnClickListener { click() }
         }
-        content.addView(skip, linear(top = 20))
+
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            addView(actionBtn("Kihagyom") { finish() })
+            if (onSnooze != null) {
+                val snoozeBtn = actionBtn("+5 perc") { snooze() }
+                addView(snoozeBtn, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dp(12) })
+            }
+        }
+        content.addView(row, linear(top = 20))
 
         return FrameLayout(ctx).apply {
             setBackgroundColor(backgroundColor)
@@ -127,6 +147,14 @@ class BreakContent(private val ctx: Context) {
         done = true
         stop()
         onDone?.invoke()
+    }
+
+    /** +5 perc: bezárja a szünetet anélkül, hogy teljes munkaciklust indítana. */
+    fun snooze() {
+        if (done) return
+        done = true
+        stop()
+        onSnooze?.invoke()
     }
 
     private val tick = object : Runnable {
@@ -165,13 +193,22 @@ class BreakOverlay(private val ctx: Context) {
     private var content: BreakContent? = null
     private var root: View? = null
 
-    fun show(seconds: Int, workMinutes: Int, onDone: () -> Unit) {
+    fun show(seconds: Int, workMinutes: Int, onDone: () -> Unit, onSnooze: (() -> Unit)? = null) {
         val c = BreakContent(ctx)
         content = c
-        val view = c.build(seconds, workMinutes, BreakContent.OVERLAY_BG) {
-            dismiss()
-            onDone()
-        }
+        val view = c.build(
+            seconds, workMinutes, BreakContent.OVERLAY_BG,
+            onDone = {
+                dismiss()
+                onDone()
+            },
+            onSnooze = onSnooze?.let { snooze ->
+                {
+                    dismiss()
+                    snooze()
+                }
+            },
+        )
         root = view
 
         val params = WindowManager.LayoutParams(

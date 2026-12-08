@@ -91,6 +91,16 @@ class TaskStore(context: Context) {
     fun doneInMonth(month: YearMonth): List<TaskItem> =
         tasks.filter { it.doneDay?.let { d -> YearMonth.from(d) == month } == true }.sortedBy { it.doneMs }
 
+    /** A nap hetének (hétfő–vasárnap) elvégzett teendői. */
+    fun doneInWeek(day: LocalDate): List<TaskItem> {
+        val start = day.minusDays((day.dayOfWeek.value - 1).toLong())
+        val end = start.plusDays(6)
+        return tasks.filter { d ->
+            val done = d.doneDay ?: return@filter false
+            !done.isBefore(start) && !done.isAfter(end)
+        }.sortedBy { it.doneMs }
+    }
+
     /** A mai lista: az összes nyitott teendő (sorrendben), utána a ma elvégzettek. */
     fun todayView(today: LocalDate = LocalDate.now()): List<TaskItem> = openTasks() + doneOn(today)
 

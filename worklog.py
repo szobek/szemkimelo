@@ -12,7 +12,7 @@ import json
 import os
 import tempfile
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import NamedTuple
 
 HEARTBEAT_SECS = 30  # ennyi időnként mentjük a futó mérés "életjelét" (összeomlás/áramszünet ellen)
@@ -202,6 +202,21 @@ class WorkLog:
 
     def day_total(self, day: date) -> int:
         return sum(int(e["seconds"]) for e in self.entries if self._day_of(e) == day)
+
+    @staticmethod
+    def week_start(day: date) -> date:
+        """A hét hétfője (ISO)."""
+        return day - timedelta(days=day.weekday())
+
+    def week_days(self, day: date) -> list[date]:
+        start = self.week_start(day)
+        return [start + timedelta(days=i) for i in range(7)]
+
+    def week_total(self, day: date) -> int:
+        return sum(self.day_total(d) for d in self.week_days(day))
+
+    def week_day_totals(self, day: date) -> list[tuple[date, int]]:
+        return [(d, self.day_total(d)) for d in self.week_days(day)]
 
     # ---------------------------------------------------------------- export
     def month_entries(self, year: int, month: int) -> list[dict]:
